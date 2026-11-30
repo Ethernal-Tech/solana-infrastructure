@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gagliardetto/solana-go"
 	"github.com/gagliardetto/solana-go/rpc"
@@ -173,4 +174,41 @@ func TestProviderEmptyRPCResults(t *testing.T) {
 			require.Error(t, calls["GetProgramAccounts"](provider))
 		})
 	})
+}
+
+// A dropped tx never gets a status. The wait used to restart its timeout on every poll,
+// so with a timeout above the poll interval it never returned.
+func TestProviderWaitForSignatureTimeout(t *testing.T) {
+	provider := newEmptyResultProvider(t, map[string]string{
+		"getSignatureStatuses": `{"context":{"slot":1},"value":[null]}`,
+	})
+
+	for _, maxWaitTime := range []time.Duration{0, 1500 * time.Millisecond} {
+		t.Run(maxWaitTime.String(), func(t *testing.T) {
+			done := make(chan error, 1)
+			start := time.Now().UTC()
+
+			go func() {
+				done <- provider.WaitForSignature(
+					context.Background(), solana.Signature{1}, rpc.CommitmentFinalized, maxWaitTime)
+			}()
+
+			select {
+			case err := <-done:
+				require.ErrorContains(t, err, "timeout while waiting for transaction")
+				require.GreaterOrEqual(t, time.Since(start), maxWaitTime)
+			case <-time.After(maxWaitTime + 5*time.Second):
+				t.Fatal("WaitForSignature did not return after maxWaitTime")
+			}
+		})
+	}
+}
+
+func TestProviderWaitForSignatureFinalized(t *testing.T) {
+	provider := newEmptyResultProvider(t, map[string]string{
+		"getSignatureStatuses": `{"context":{"slot":1},"value":[{"slot":1,"confirmations":null,"err":null,"confirmationStatus":"finalized"}]}`,
+	})
+
+	require.NoError(t, provider.WaitForSignature(
+		context.Background(), solana.Signature{1}, rpc.CommitmentFinalized, time.Minute))
 }
