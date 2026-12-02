@@ -307,8 +307,14 @@ func (p *Provider) SimulateTransaction(
 	return out, nil
 }
 
+// WaitForSignature polls the tx status until it reaches the commitment, fails, or maxWaitTime runs out.
+// A tx that never lands (dropped, or its blockhash expired) has no status at all, so maxWaitTime is
+// the only thing that ends the wait for it. A maxWaitTime <= 0 polls once.
 func (p *Provider) WaitForSignature(
 	ctx context.Context, sig solana.Signature, commitment rpc.CommitmentType, maxWaitTime time.Duration) error {
+	// the deadline is set once: re-creating it on every poll would keep pushing it out
+	timeout := time.After(maxWaitTime)
+
 	for {
 		statuses, err := p.rpcClient.GetSignatureStatuses(ctx, true, sig)
 		if err != nil {
@@ -333,7 +339,7 @@ func (p *Provider) WaitForSignature(
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(maxWaitTime):
+		case <-timeout:
 			return fmt.Errorf("timeout while waiting for transaction: %s", sig.String())
 		case <-time.After(time.Second):
 		}
