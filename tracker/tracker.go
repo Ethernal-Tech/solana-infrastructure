@@ -1,6 +1,7 @@
 package tracker
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -425,6 +426,8 @@ func (t *EventTracker) fetchNextGetFullTxBySignature(ctx context.Context) error 
 
 	// Processing loop. A transaction carries no events at all when none of its instructions emitted
 	// one; it is then simply finalized below, so it can never stall the tracker.
+	var ready []readyEvent
+
 	for _, emitted := range t.collectTransactionEvents(transactionResponse.Meta, accountKeys) {
 		programID := emitted.programID
 
@@ -476,6 +479,14 @@ func (t *EventTracker) fetchNextGetFullTxBySignature(ctx context.Context) error 
 
 			innerActionHash = sha256.Sum256(payloadBytes)
 		}
+
+		ready = append(ready, readyEvent{emitted: emitted, name: name, parsed: parsed, innerActionHash: innerActionHash})
+	}
+
+	// Only events that survived the checks above are in ready, so a batch that was skipped there does
+	// not cost the transaction its hot wallet increments.
+	for _, r := range withoutHotWalletIncrementsBesideBatch(ready) {
+		programID, name, parsed, innerActionHash := r.emitted.programID, r.name, r.parsed, r.innerActionHash
 
 		block, err := ExecuteWithRetry(ctx, func(ctx context.Context) (*rpc.GetBlockResult, error) {
 			result, err := t.client.GetBlockWithOpts(ctx, transactionResponse.Slot, &rpc.GetBlockOpts{
@@ -856,6 +867,30 @@ type emittedEvent struct {
 	programID     solana.PublicKey
 	data          []byte
 	topLevelIndex int
+}
+
+// readyEvent is an emitted event that was parsed and, for an executed batch, matched to its payload,
+// so it is ready to be delivered.
+type readyEvent struct {
+	emitted         emittedEvent
+	name            string
+	parsed          any
+	innerActionHash [32]byte
+}
+
+// withoutHotWalletIncrementsBesideBatch drops every HotWalletIncrementEvent of a transaction whose
+// ready events include an executed batch (TransactionExecutedEvent): the batch takes priority and the
+// increments are not reported. Otherwise the events are returned unchanged.
+func withoutHotWalletIncrementsBesideBatch(events []readyEvent) []readyEvent {
+	if !slices.ContainsFunc(events, func(e readyEvent) bool {
+		return bytes.HasPrefix(e.emitted.data, skyline_program.Event_TransactionExecutedEvent[:])
+	}) {
+		return events
+	}
+
+	return slices.DeleteFunc(events, func(e readyEvent) bool {
+		return bytes.HasPrefix(e.emitted.data, skyline_program.Event_HotWalletIncrementEvent[:])
+	})
 }
 
 // setupClient initialises config.Client if it is not already set.

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Ethernal-Tech/solana-infrastructure/sendtx/skyline_program"
 	"github.com/stretchr/testify/require"
 )
 
@@ -88,4 +89,52 @@ func TestChainHeadCatchUpWait(t *testing.T) {
 		require.Equal(t, 1660*time.Millisecond, chainHeadCatchUpWait(0, 10, avgSlotTime))
 		require.Equal(t, time.Duration(0), chainHeadCatchUpWait(10, 10, avgSlotTime))
 	})
+}
+
+func TestWithoutHotWalletIncrementsBesideBatch(t *testing.T) {
+	t.Parallel()
+
+	event := func(discriminator [8]byte, topLevelIndex int) readyEvent {
+		return readyEvent{emitted: emittedEvent{data: append(discriminator[:], 1, 2, 3), topLevelIndex: topLevelIndex}}
+	}
+
+	increment := event(skyline_program.Event_HotWalletIncrementEvent, 0)
+	executed := event(skyline_program.Event_TransactionExecutedEvent, 1)
+	request := event(skyline_program.Event_BridgeRequestEvent, 2)
+	laterIncrement := event(skyline_program.Event_HotWalletIncrementEvent, 3)
+
+	testCases := []struct {
+		name     string
+		input    []readyEvent
+		expected []readyEvent
+	}{
+		{
+			name:     "drops increments beside a batch",
+			input:    []readyEvent{increment, executed, request, laterIncrement},
+			expected: []readyEvent{executed, request},
+		},
+		{
+			name:     "keeps increments when no batch is ready, none emitted or skipped",
+			input:    []readyEvent{increment, request, laterIncrement},
+			expected: []readyEvent{increment, request, laterIncrement},
+		},
+		{
+			name:     "keeps a batch alone",
+			input:    []readyEvent{executed},
+			expected: []readyEvent{executed},
+		},
+		{
+			name:     "no events",
+			input:    nil,
+			expected: nil,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, tc.expected, withoutHotWalletIncrementsBesideBatch(tc.input))
+		})
+	}
 }
