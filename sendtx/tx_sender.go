@@ -473,6 +473,7 @@ func (txSnd *TxSender) buildBridgingRequestInstruction(tx BridgeRequestDto) (sol
 		txSnd.instructionConfig.splAssociatedTokenAccountProgramID,
 		txSnd.instructionConfig.feeConfigPDA,
 		txSnd.chainConfig.TreasuryAddress,
+		solana.SysVarInstructionsPubkey,
 		txSnd.instructionConfig.eventAuthorityPDA,
 		programID,
 	)
@@ -924,6 +925,7 @@ func (txSnd *TxSender) buildHotWalletIncrementInstruction(tx HotWalletIncrementD
 		txSnd.instructionConfig.tokenProgramID,
 		txSnd.instructionConfig.systemProgramID,
 		txSnd.instructionConfig.splAssociatedTokenAccountProgramID,
+		solana.SysVarInstructionsPubkey,
 		txSnd.instructionConfig.eventAuthorityPDA,
 		programID,
 	)
