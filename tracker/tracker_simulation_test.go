@@ -975,10 +975,11 @@ func TestEventTracker_StoresBlockhashesForSparseSlots(t *testing.T) {
 	for _, slot := range thresholdSlots {
 		block := sim.BlockAt(slot)
 
-		storedHash, err := run.storage.GetBlockhashBySlot(slot)
-		require.NoError(t, err, "no block hash stored for slot %d", slot)
-		require.Equal(t, block.Hash, storedHash,
+		stored, err := run.storage.GetBlockBySlot(slot)
+		require.NoError(t, err, "no block stored for slot %d", slot)
+		require.Equal(t, block.Hash, stored.BlockHash,
 			"slot %d resolved to another block's hash, so its own was never stored", slot)
+		require.Equal(t, slot, stored.BlockSlot)
 
 		storedNumber, err := run.storage.GetBlockNumberByBlockhash(block.Hash)
 		require.NoError(t, err, "the hash of the block at slot %d is not indexed", slot)
@@ -990,9 +991,9 @@ func TestEventTracker_StoresBlockhashesForSparseSlots(t *testing.T) {
 	emptySlotInStretch := thresholdSlots[0] - 1
 	require.Nil(t, sim.BlockAt(emptySlotInStretch))
 
-	storedHash, err := run.storage.GetBlockhashBySlot(emptySlotInStretch)
+	stored, err := run.storage.GetBlockBySlot(emptySlotInStretch)
 	require.NoError(t, err)
-	require.Equal(t, sim.BlockAt(genesis+sparseRegionStartOffset).Hash, storedHash,
+	require.Equal(t, sim.BlockAt(genesis+sparseRegionStartOffset).Hash, stored.BlockHash,
 		"an empty slot in the stretch should resolve to the last block before it")
 
 	requireDeliveredPrefix(t, run)
@@ -1063,11 +1064,11 @@ func TestEventTracker_NeverStoresBlockWithoutHeight(t *testing.T) {
 	require.Error(t, err, "a block without a height was stored")
 
 	// Its slot resolves to the sampled block before it, whose height is real.
-	storedHash, err := run.storage.GetBlockhashBySlot(missingSlot)
+	stored, err := run.storage.GetBlockBySlot(missingSlot)
 	require.NoError(t, err)
-	require.NotEqual(t, sim.BlockAt(missingSlot).Hash, storedHash)
+	require.NotEqual(t, sim.BlockAt(missingSlot).Hash, stored.BlockHash)
 
-	storedNumber, err = run.storage.GetBlockNumberByBlockhash(storedHash)
+	storedNumber, err = run.storage.GetBlockNumberByBlockhash(stored.BlockHash)
 	require.NoError(t, err)
 	require.NotZero(t, storedNumber)
 	require.Less(t, storedNumber, sim.BlockAt(missingSlot).Height)
