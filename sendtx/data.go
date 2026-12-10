@@ -47,6 +47,10 @@ type SolanaPayload struct {
 	Receivers []PayloadReceiver `json:"receivers"`
 	FeeAmount uint64            `json:"fee_amount"`
 	BatchID   uint64            `json:"batch_id"`
+	// ExpirySlot is the last slot in which the program executes the batch. The signatures cover
+	// the payload, not the transaction, so anyone can resubmit a batch: without the expiry a
+	// batch the oracles declared failed could still be paid next to the batch that replaces it.
+	ExpirySlot uint64 `json:"expiry_slot"`
 }
 
 func (payload SolanaPayload) Marshal() ([]byte, error) {

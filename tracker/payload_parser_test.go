@@ -71,8 +71,9 @@ func TestExtractSolanaPayloadFromEd25519(t *testing.T) {
 				},
 			},
 		},
-		FeeAmount: 1_000_000_000,
-		BatchID:   1,
+		FeeAmount:  1_000_000_000,
+		BatchID:    1,
+		ExpirySlot: 531_556_187,
 	}
 
 	payloadBytes, err := original.Marshal()
@@ -91,7 +92,8 @@ func TestExtractSolanaPayloadFromEd25519_ProductionPayload(t *testing.T) {
 	raw, err := hex.DecodeString(
 		"bc69d80eedd69641ee4109ea79868425a3b4946afa2e5683ee946b262b659729" +
 			"0168c61393628c69f2dd67c2a6754c1b3a706deae20f659f55432ef9cbc24d" +
-			"0198190000ca9a3b0000000000ca9a3b000000000100000000000000",
+			"0198190000ca9a3b0000000000ca9a3b000000000100000000000000" +
+			"5be7ae1f00000000",
 	)
 	require.NoError(t, err)
 
@@ -100,6 +102,7 @@ func TestExtractSolanaPayloadFromEd25519_ProductionPayload(t *testing.T) {
 	got, err := ExtractSolanaPayloadFromEd25519(ed25519Data, 0)
 	require.NoError(t, err)
 	require.Equal(t, uint64(1), got.BatchID)
+	require.Equal(t, uint64(531_556_187), got.ExpirySlot)
 	require.Equal(t, uint64(1_000_000_000), got.FeeAmount)
 	require.Len(t, got.Receivers, 1)
 	require.Equal(t, uint16(25), got.Receivers[0].TokenAmount.TokenID)
@@ -123,8 +126,9 @@ func TestExtractSolanaPayloadFromEd25519_MatchesProgramRules(t *testing.T) {
 			Address:     [32]byte(solana.NewWallet().PublicKey()),
 			TokenAmount: wallet.TokenAmount{TokenID: 1, Amount: 1_000_000},
 		}},
-		FeeAmount: 1_000,
-		BatchID:   7,
+		FeeAmount:  1_000,
+		BatchID:    7,
+		ExpirySlot: 531_556_187,
 	}
 
 	raw, err := payload.Marshal()
