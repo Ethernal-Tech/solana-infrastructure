@@ -22,6 +22,13 @@ func ParseAnyEvent(eventData []byte) (any, error) {
 			return nil, fmt.Errorf("failed to unmarshal event as AuthorityChangedEvent: %w", err)
 		}
 		return value, nil
+	case Event_BatchExpiredEvent:
+		value := new(BatchExpiredEvent)
+		err := value.UnmarshalWithDecoder(decoder)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal event as BatchExpiredEvent: %w", err)
+		}
+		return value, nil
 	case Event_BridgeRequestEvent:
 		value := new(BridgeRequestEvent)
 		err := value.UnmarshalWithDecoder(decoder)
@@ -103,6 +110,23 @@ func ParseEvent_AuthorityChangedEvent(eventData []byte) (*AuthorityChangedEvent,
 	err = event.UnmarshalWithDecoder(decoder)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal event of type AuthorityChangedEvent: %w", err)
+	}
+	return event, nil
+}
+
+func ParseEvent_BatchExpiredEvent(eventData []byte) (*BatchExpiredEvent, error) {
+	decoder := binary.NewBorshDecoder(eventData)
+	discriminator, err := decoder.ReadDiscriminator()
+	if err != nil {
+		return nil, fmt.Errorf("failed to peek discriminator: %w", err)
+	}
+	if discriminator != Event_BatchExpiredEvent {
+		return nil, fmt.Errorf("expected discriminator %v, got %s", Event_BatchExpiredEvent, binary.FormatDiscriminator(discriminator))
+	}
+	event := new(BatchExpiredEvent)
+	err = event.UnmarshalWithDecoder(decoder)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal event of type BatchExpiredEvent: %w", err)
 	}
 	return event, nil
 }

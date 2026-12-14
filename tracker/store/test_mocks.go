@@ -31,11 +31,11 @@ func (m *MockStorageHandler) StoreEvent(
 	return args.Error(0)
 }
 
-func (m *MockStorageHandler) GetBlockhashBySlot(slot uint64) (solana.Hash, error) {
+func (m *MockStorageHandler) GetBlockBySlot(slot uint64) (BlockPoint, error) {
 	args := m.Called(slot)
 
 	//nolint:forcetypeassert
-	return args.Get(0).(solana.Hash), args.Error(1)
+	return args.Get(0).(BlockPoint), args.Error(1)
 }
 
 func (m *MockStorageHandler) GetBlockNumberByBlockhash(hash solana.Hash) (uint64, error) {

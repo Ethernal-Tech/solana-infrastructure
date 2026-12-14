@@ -27,11 +27,11 @@ type StorageHandler interface {
 	// StoreBlock persists a BlockPoint in the per-slot block index.
 	StoreBlock(StorageTransaction, BlockPoint) error
 
-	// GetBlockhashBySlot returns the block hash stored for the given slot. If no hash exists for
+	// GetBlockBySlot returns the block stored for the given slot. If no block exists for
 	// that exact slot (i.e. it was an empty/skipped slot), it walks backwards by decrementing the
-	// slot number until a hash is found or the existing slots are depleted, in
+	// slot number until a block is found or the existing slots are depleted, in
 	// which case an error is returned.
-	GetBlockhashBySlot(uint64) (solana.Hash, error)
+	GetBlockBySlot(uint64) (BlockPoint, error)
 
 	// GetBlockNumberByBlockhash returns the block number (height) stored for the given block hash.
 	// If no block exists for that hash, an error is returned.
@@ -372,21 +372,21 @@ func (b *BoltStorageHandler) StoreEvent(
 	return fmt.Errorf("unknown storage transaction type: %T", tx)
 }
 
-func (b *BoltStorageHandler) GetBlockhashBySlot(slot uint64) (solana.Hash, error) {
+func (b *BoltStorageHandler) GetBlockBySlot(slot uint64) (BlockPoint, error) {
 	bp, err := b.GetLatestBlockPoint()
 	if err != nil {
-		return solana.Hash{}, fmt.Errorf("cannot read latest block point: %w", err)
+		return BlockPoint{}, fmt.Errorf("cannot read latest block point: %w", err)
 	}
 
 	if bp == nil {
-		return solana.Hash{}, fmt.Errorf("no chain head stored yet")
+		return BlockPoint{}, fmt.Errorf("no chain head stored yet")
 	}
 
 	if slot > bp.BlockSlot {
-		return solana.Hash{}, fmt.Errorf("slot %d is beyond chain head (head slot is %d)", slot, bp.BlockSlot)
+		return BlockPoint{}, fmt.Errorf("slot %d is beyond chain head (head slot is %d)", slot, bp.BlockSlot)
 	}
 
-	var found solana.Hash
+	var found BlockPoint
 
 	err = b.db.View(func(tx *bolt.Tx) error {
 		bucket := tx.Bucket(blocksBucket)
@@ -404,12 +404,9 @@ func (b *BoltStorageHandler) GetBlockhashBySlot(slot uint64) (solana.Hash, error
 				continue
 			}
 
-			var entry BlockPoint
-			if err := json.Unmarshal(v, &entry); err != nil {
+			if err := json.Unmarshal(v, &found); err != nil {
 				return fmt.Errorf("cannot unmarshal block point at slot %d: %w", s, err)
 			}
-
-			found = entry.BlockHash
 
 			return nil
 		}

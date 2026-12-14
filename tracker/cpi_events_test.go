@@ -292,8 +292,9 @@ func TestFindBatchPayloadAtInstruction(t *testing.T) {
 				Address:     [32]byte(solana.NewWallet().PublicKey()),
 				TokenAmount: wallet.TokenAmount{TokenID: 1, Amount: 1_000_000},
 			}},
-			FeeAmount: 1_000,
-			BatchID:   batchID,
+			FeeAmount:  1_000,
+			BatchID:    batchID,
+			ExpirySlot: 531_556_187,
 		}
 	}
 

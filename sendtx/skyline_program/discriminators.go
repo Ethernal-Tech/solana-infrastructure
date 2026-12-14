@@ -16,6 +16,7 @@ var (
 // Event discriminators
 var (
 	Event_AuthorityChangedEvent          = [8]byte{85, 105, 159, 188, 6, 44, 52, 28}
+	Event_BatchExpiredEvent              = [8]byte{61, 75, 165, 193, 99, 148, 80, 189}
 	Event_BridgeRequestEvent             = [8]byte{162, 122, 193, 76, 126, 59, 162, 143}
 	Event_FeeConfigUpdatedEvent          = [8]byte{139, 188, 235, 116, 222, 55, 95, 201}
 	Event_HotWalletIncrementEvent        = [8]byte{59, 172, 72, 125, 228, 239, 221, 175}
