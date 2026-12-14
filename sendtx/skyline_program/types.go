@@ -75,6 +75,60 @@ func UnmarshalAuthorityChangedEvent(buf []byte) (*AuthorityChangedEvent, error) 
 	return obj, nil
 }
 
+// Event emitted when a validator-signed batch arrives after its signed `expiry_slot`.
+//
+// The batch pays nothing; its `batch_id` is used up so the batch can never run again, like a
+// batch past its TTL on the EVM gateway.
+type BatchExpiredEvent struct {
+	// The batch ID of the expired batch
+	BatchId uint64 `json:"batchId"`
+}
+
+func (obj BatchExpiredEvent) MarshalWithEncoder(encoder *binary.Encoder) (err error) {
+	// Serialize `BatchId`:
+	err = encoder.Encode(obj.BatchId)
+	if err != nil {
+		return errors.NewField("BatchId", err)
+	}
+	return nil
+}
+
+func (obj BatchExpiredEvent) Marshal() ([]byte, error) {
+	buf := bytes.NewBuffer(nil)
+	encoder := binary.NewBorshEncoder(buf)
+	err := obj.MarshalWithEncoder(encoder)
+	if err != nil {
+		return nil, fmt.Errorf("error while encoding BatchExpiredEvent: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+func (obj *BatchExpiredEvent) UnmarshalWithDecoder(decoder *binary.Decoder) (err error) {
+	// Deserialize `BatchId`:
+	err = decoder.Decode(&obj.BatchId)
+	if err != nil {
+		return errors.NewField("BatchId", err)
+	}
+	return nil
+}
+
+func (obj *BatchExpiredEvent) Unmarshal(buf []byte) error {
+	err := obj.UnmarshalWithDecoder(binary.NewBorshDecoder(buf))
+	if err != nil {
+		return fmt.Errorf("error while unmarshaling BatchExpiredEvent: %w", err)
+	}
+	return nil
+}
+
+func UnmarshalBatchExpiredEvent(buf []byte) (*BatchExpiredEvent, error) {
+	obj := new(BatchExpiredEvent)
+	err := obj.Unmarshal(buf)
+	if err != nil {
+		return nil, err
+	}
+	return obj, nil
+}
+
 // Event emitted when a bridge request is created.
 //
 // This event is emitted when a user initiates a cross-chain token transfer.
